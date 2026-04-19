@@ -1,0 +1,268 @@
+# Contract-only REST API (no implementation in this folder).
+#
+# Where API reference text lives in THIS pillar:
+#   - info.title / info.description  — product-level blurb at top of generated docs
+#   - tags[].description             — section intros for tag groupings
+#   - paths.*.(get|post|...).summary — short operation title
+#   - paths.*....description         — paragraph under each endpoint
+#   - parameters[].description       — table rows for query/path/header params
+#   - components.schemas.*.properties.*.description — field help in “Data models”
+#
+# scripts/openapi_to_markdown.py renders those strings into docs/output/*/reference.md
+# (prose + tables), not raw OpenAPI JSON dumps.
+openapi: 3.0.3
+info:
+  title: Generic Items REST API
+  version: 1.0.0
+  description: |
+    Contract-first description of a small JSON REST API for items.
+    This file is the canonical source for the `examples/rest-api` pillar; it is not generated from code.
+servers:
+  - url: https://api.example.com
+    description: Example base URL (synthetic)
+tags:
+  - name: Health
+    description: Liveness and readiness style checks.
+  - name: Items
+    description: Create, read, update, and delete generic items.
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      description: Returns a static payload indicating the service is reachable.
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+              example:
+                status: ok
+
+  /v1/items:
+    get:
+      tags: [Items]
+      summary: List items
+      description: Returns a collection of items. Supports optional pagination via limit and offset query parameters.
+      operationId: listItems
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of items to return (default 50, max 100).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          description: Number of items to skip before returning results.
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: A page of items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    post:
+      tags: [Items]
+      summary: Create item
+      description: Creates a new item. The server assigns a unique identifier.
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+            example:
+              name: Example item
+      responses:
+        '201':
+          description: Item created.
+          headers:
+            Location:
+              description: URI of the created item.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Items]
+      summary: Get item by id
+      description: Returns a single item by its identifier.
+      operationId: getItem
+      responses:
+        '200':
+          description: Item found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [Items]
+      summary: Update item
+      description: Updates mutable fields on an existing item. Omitted fields are left unchanged.
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+            example:
+              name: Renamed item
+      responses:
+        '200':
+          description: Updated item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Items]
+      summary: Delete item
+      description: Deletes an item by identifier. The response has no body on success.
+      operationId: deleteItem
+      responses:
+        '204':
+          description: Item deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      description: Unique identifier for an item.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: The request was invalid or cannot be served.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: invalid_request
+            message: One or more fields are invalid.
+
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: not_found
+            message: No item exists for the given identifier.
+
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: High-level health indicator.
+          example: ok
+
+    Item:
+      type: object
+      required: [id, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier assigned by the server.
+        name:
+          type: string
+          description: Human-readable label for the item.
+          minLength: 1
+          maxLength: 200
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the item was created (RFC 3339).
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the item was last updated (RFC 3339).
+
+    ItemCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Initial name for the new item.
+          minLength: 1
+          maxLength: 200
+
+    ItemUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          description: New name for the item.
+          minLength: 1
+          maxLength: 200
+
+    ItemCollection:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: Items returned in this page.
+          items:
+            $ref: '#/components/schemas/Item'
+        total:
+          type: integer
+          minimum: 0
+          description: Total number of items matching the query (optional; may be omitted for large collections).
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+        message:
+          type: string
+          description: Human-readable explanation suitable for logs or UI.

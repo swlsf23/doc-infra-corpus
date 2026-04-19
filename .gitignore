@@ -1,0 +1,21 @@
+# Python
+.venv/
+venv/
+scripts/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Java (legacy build dirs if you compile locally)
+examples/java-api/target/
+examples/java-api/.mvn/
+
+# Editor
+.idea/
+*.iml
+.DS_Store
